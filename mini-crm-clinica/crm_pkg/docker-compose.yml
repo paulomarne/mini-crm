@@ -1,0 +1,55 @@
+version: "3.9"
+
+services:
+  # ─── MySQL ──────────────────────────────────────────────────────────────
+  # Nota: O ORM Drizzle neste projeto usa o driver MySQL2 (compatível com
+  # MySQL e TiDB). Para usar PostgreSQL puro, seria necessário trocar o
+  # driver no drizzle.config.ts e nas importações do schema.
+  db:
+    image: mysql:8.4
+    container_name: mini_crm_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: mini_crm
+      MYSQL_USER: mini_crm_user
+      MYSQL_PASSWORD: mini_crm_pass
+      MYSQL_ROOT_PASSWORD: root_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "mini_crm_user", "-pmini_crm_pass"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  # ─── Application (Backend + Frontend) ───────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mini_crm_app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: mysql://mini_crm_user:mini_crm_pass@db:3306/mini_crm
+      JWT_SECRET: change-me-in-production-use-a-long-random-string
+      # OAuth — substitua pelos valores reais se usar autenticação Manus
+      VITE_APP_ID: local-dev
+      OAUTH_SERVER_URL: http://localhost:3000
+      VITE_OAUTH_PORTAL_URL: http://localhost:3000
+      OWNER_OPEN_ID: local-owner
+      OWNER_NAME: Admin
+      BUILT_IN_FORGE_API_KEY: ""
+      BUILT_IN_FORGE_API_URL: ""
+      VITE_FRONTEND_FORGE_API_KEY: ""
+      VITE_FRONTEND_FORGE_API_URL: ""
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mysql_data:
